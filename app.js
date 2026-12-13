@@ -500,12 +500,14 @@
   var state = { view: null, dayIdx: 0, actIdx: null };
 
   function show(view) {
-    ['viewSetup', 'viewTrip', 'viewDetail', 'viewSettings'].forEach(function (v) { $(v).hidden = v !== view; });
+    ['viewSetup', 'viewTrip', 'viewDetail', 'viewSettings', 'viewSearch'].forEach(function (v) { $(v).hidden = v !== view; });
     state.view = view;
-    $('backBtn').hidden = !(view === 'viewDetail' || view === 'viewSettings' || (view === 'viewSetup' && trip));
+    $('backBtn').hidden = !(view === 'viewDetail' || view === 'viewSettings' || view === 'viewSearch' || (view === 'viewSetup' && trip));
     $('menuBtn').hidden = view === 'viewSettings';
+    $('searchBtn').hidden = !trip || view === 'viewSearch' || view === 'viewSetup';
     if (view === 'viewSetup') $('appTitle').textContent = trip ? 'Planning plakken' : 'Reisplanner';
     else if (view === 'viewSettings') $('appTitle').textContent = 'Instellingen';
+    else if (view === 'viewSearch') $('appTitle').textContent = 'Zoeken';
     else $('appTitle').textContent = trip ? trip.titel : 'Reisplanner';
     window.scrollTo(0, 0);
   }
@@ -542,8 +544,6 @@
       ]);
       tabs.appendChild(b);
     });
-    var sel = tabs.children[state.dayIdx];
-    if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
 
     var day = trip.dagen[state.dayIdx];
     var box = $('dayContent');
@@ -598,6 +598,8 @@
       box.appendChild(tc);
     }
     show('viewTrip');
+    var sel = tabs.children[state.dayIdx];
+    if (sel) tabs.scrollLeft = Math.max(0, sel.offsetLeft - (tabs.clientWidth - sel.offsetWidth) / 2);
   }
 
   function kv(rows) {
@@ -823,9 +825,101 @@
   }
 
   function goBack() {
-    if (state.view === 'viewDetail' || state.view === 'viewSettings' || state.view === 'viewSetup') {
+    if (state.view === 'viewDetail' && state.fromSearch) { state.fromSearch = false; renderSearch(); return; }
+    if (state.view === 'viewDetail' || state.view === 'viewSettings' || state.view === 'viewSetup' || state.view === 'viewSearch') {
+      state.fromSearch = false;
       if (trip) renderTrip(); else renderSetup();
     }
+  }
+
+  // ---------- Zoeken ----------
+  function fold(x) { return (x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’'‘`]/g, ''); }
+  function actText(day, a) {
+    var parts = [a.titel, a.soort, a.beschrijving, a.tips, a.opmerking, a.openingsuren, a.prijs.pp, a.prijs.totaal, a.prijs.opmerking, a.tickets.uitleg,
+      a.status ? STATUS[a.status] : '', isBooked(day, a) ? 'geboekt gereserveerd' : '', a.tickets.nodig ? 'ticket tickets' : ''];
+    if (a.locatie) parts.push(a.locatie.naam, a.locatie.adres);
+    [a.heen, a.terug].forEach(function (l) { if (l) parts.push(l.vervoer, l.lijn, l.opstappen, l.afstappen, l.uitleg); });
+    parts.push(fmtLong.format(dateObj(day.datum)));
+    return fold(parts.filter(Boolean).join(' \n '));
+  }
+  // Toon tekst met de zoekwoorden gemarkeerd (veilig: enkel tekstknopen en <mark>).
+  function highlight(text, words) {
+    var span = el('span');
+    var f = fold(text), pos = 0, ranges = [];
+    if (f.length !== text.length) { span.textContent = text; return span; } // markeren enkel als posities kloppen
+    words.forEach(function (w) { var i = -1; while ((i = f.indexOf(w, i + 1)) !== -1) ranges.push([i, i + w.length]); });
+    ranges.sort(function (x, y) { return x[0] - y[0]; });
+    ranges.forEach(function (r) {
+      if (r[0] < pos) return;
+      span.appendChild(document.createTextNode(text.slice(pos, r[0])));
+      span.appendChild(el('mark', { text: text.slice(r[0], r[1]) }));
+      pos = r[1];
+    });
+    span.appendChild(document.createTextNode(text.slice(pos)));
+    return span;
+  }
+  function renderSearch() {
+    show('viewSearch');
+    runSearch();
+    setTimeout(function () { $('searchInput').focus(); }, 50);
+  }
+  function runSearch() {
+    var q = fold($('searchInput').value).trim();
+    var list = $('searchResults');
+    list.textContent = '';
+    if (!q) { $('searchCount').textContent = 'Typ een woord, bv. "metro", "geboekt", "Harrods" of "foto".'; return; }
+    var words = q.split(/\s+/).filter(Boolean);
+    var hits = [];
+    trip.dagen.forEach(function (day, di) {
+      day.activiteiten.forEach(function (a, ai) {
+        var t = actText(day, a);
+        if (words.every(function (w) { return t.indexOf(w) !== -1; })) hits.push([day, di, a, ai]);
+      });
+    });
+    $('searchCount').textContent = hits.length ? hits.length + (hits.length === 1 ? ' resultaat' : ' resultaten') : 'Niets gevonden.';
+    hits.slice(0, 200).forEach(function (h) {
+      var day = h[0], di = h[1], a = h[2], ai = h[3];
+      list.appendChild(el('li', null, [
+        el('button', { type: 'button', class: 'act', onclick: function () {
+          state.dayIdx = di; state.fromSearch = true; openDetail(ai);
+        } }, [
+          el('span', { class: 'act-time' }, [a.start || '—', a.einde ? el('small', { text: 'tot ' + a.einde }) : null]),
+          el('span', { class: 'act-body' }, [
+            el('span', { class: 'act-date', text: cap(fmtLong.format(dateObj(day.datum))) }),
+            el('span', { class: 'act-title' }, [highlight(a.titel, words)]),
+            a.locatie ? el('span', { class: 'act-place' }, ['📍 ', highlight(placeLabel(a.locatie), words)]) : null
+          ]),
+          el('span', { class: 'act-arrow', 'aria-hidden': 'true', text: '›' })
+        ])
+      ]));
+    });
+  }
+
+  // ---------- Thema ----------
+  var KEY_THEME = 'rp.theme.v1';
+  function applyTheme(t) {
+    if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+    else document.documentElement.removeAttribute('data-theme');
+    var dark = t === 'dark' || (t !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    var meta = document.querySelector('meta[name=theme-color]');
+    if (meta) meta.setAttribute('content', dark ? '#1b212a' : '#1f4e8c');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-theme-choice]'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-theme-choice') === (t || 'auto') ? 'true' : 'false');
+    });
+  }
+  var currentTheme = 'auto';
+  try { currentTheme = localStorage.getItem(KEY_THEME) || 'auto'; } catch (e) {}
+  applyTheme(currentTheme);
+  Array.prototype.forEach.call(document.querySelectorAll('[data-theme-choice]'), function (b) {
+    b.addEventListener('click', function () {
+      currentTheme = b.getAttribute('data-theme-choice');
+      try { if (currentTheme === 'auto') localStorage.removeItem(KEY_THEME); else localStorage.setItem(KEY_THEME, currentTheme); } catch (e) {}
+      applyTheme(currentTheme);
+    });
+  });
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', function () { applyTheme(currentTheme); });
   }
 
   $('copyPromptBtn').addEventListener('click', function () {
@@ -854,11 +948,16 @@
   });
   $('editHotelBtn').addEventListener('click', renderSettings);
   $('menuBtn').addEventListener('click', renderSettings);
+  $('searchBtn').addEventListener('click', function () {
+    try { history.pushState({ v: 'search' }, ''); } catch (e) {}
+    renderSearch();
+  });
+  $('searchInput').addEventListener('input', runSearch);
   $('backBtn').addEventListener('click', function () {
     if (history.state && history.state.v) { history.back(); } else { goBack(); }
   });
   window.addEventListener('popstate', function () {
-    if (state.view === 'viewDetail' || state.view === 'viewSettings') goBack();
+    if (state.view === 'viewDetail' || state.view === 'viewSettings' || state.view === 'viewSearch') goBack();
   });
   $('cancelSetupBtn').addEventListener('click', renderTrip);
   $('saveHotelBtn').addEventListener('click', function () {
@@ -875,9 +974,10 @@
   $('wipeBtn').addEventListener('click', function () {
     if (!window.confirm('Weet je zeker dat je je reis en alle instellingen van dit toestel wil wissen?')) return;
     try {
-      localStorage.removeItem(KEY_TRIP); localStorage.removeItem(KEY_USER); localStorage.removeItem(KEY_SETTINGS);
+      localStorage.removeItem(KEY_TRIP); localStorage.removeItem(KEY_USER); localStorage.removeItem(KEY_SETTINGS); localStorage.removeItem(KEY_THEME);
     } catch (e) {}
     trip = null; userData = {}; settings = Object.assign({}, DEFAULT_SETTINGS);
+    currentTheme = 'auto'; applyTheme('auto');
     renderSetup();
     toast('Alles gewist');
   });

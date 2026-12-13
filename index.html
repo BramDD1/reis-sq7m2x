@@ -18,12 +18,14 @@
   <meta name="apple-mobile-web-app-title" content="Reisplanner">
   <meta name="format-detection" content="telephone=no">
   <link rel="stylesheet" href="style.css">
+  <script src="theme.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <button type="button" id="backBtn" class="icon-btn" hidden aria-label="Terug">‹ Terug</button>
       <h1 id="appTitle">Reisplanner</h1>
+      <button type="button" id="searchBtn" class="icon-btn" aria-label="Zoeken" hidden>🔍</button>
       <button type="button" id="menuBtn" class="icon-btn" aria-label="Instellingen">⚙︎</button>
     </div>
   </header>
@@ -82,8 +84,26 @@
       <div id="detailContent"></div>
     </section>
 
+    <!-- Zoeken -->
+    <section id="viewSearch" class="view" hidden>
+      <div class="search-box">
+        <input id="searchInput" type="search" placeholder="Zoek: museum, Piccadilly, tickets…" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Zoeken in je reis">
+      </div>
+      <p id="searchCount" class="muted small search-count"></p>
+      <ul id="searchResults" class="timeline"></ul>
+    </section>
+
     <!-- Instellingen -->
     <section id="viewSettings" class="view" hidden>
+      <div class="card">
+        <h2>Weergave</h2>
+        <div class="seg" role="group" aria-label="Thema">
+          <button type="button" class="btn" data-theme-choice="auto">Automatisch</button>
+          <button type="button" class="btn" data-theme-choice="light">☀︎ Licht</button>
+          <button type="button" class="btn" data-theme-choice="dark">☾ Donker</button>
+        </div>
+        <p class="muted small">Automatisch volgt de instelling van je iPhone.</p>
+      </div>
       <div class="card">
         <h2>Vertrekpunt (hotel)</h2>
         <p class="muted small">Routes beginnen en eindigen hier als ChatGPT niets anders opgeeft.</p>
