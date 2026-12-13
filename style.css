@@ -196,3 +196,5 @@ details summary { cursor: pointer; color: var(--accent); margin-top: .5rem; }
 }
 .danger-zone h2 { color: var(--danger); }
 .inline-file { display: inline; font-weight: 400; margin: 0; }
+.book-more summary { margin: 0 0 .6rem; }
+.book-more[open] summary { margin-bottom: .6rem; }

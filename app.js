@@ -411,6 +411,23 @@
   }
   function placeLabel(p) { return p ? (p.naam || p.adres || 'locatie') : ''; }
 
+  function normAddr(x) { return (x || '').toLowerCase().replace(/united kingdom|verenigd koninkrijk|uk\b/g, '').replace(/[^a-z0-9]/g, ''); }
+  function distM(p, q) {
+    if (!p || !q || p.lat == null || q.lat == null) return null;
+    var R = 6371000, toR = Math.PI / 180;
+    var dLat = (q.lat - p.lat) * toR, dLng = (q.lng - p.lng) * toR;
+    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(p.lat * toR) * Math.cos(q.lat * toR) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  // Zelfde plek? Dan heeft een route geen zin.
+  function samePlace(p, q) {
+    if (!p || !q) return false;
+    var d = distM(p, q);
+    if (d !== null) return d < 40;
+    if (p.adres && q.adres) return normAddr(p.adres) === normAddr(q.adres);
+    return !!p.naam && normAddr(p.naam) === normAddr(q.naam);
+  }
+
   function modeOf(vervoer) {
     var v = (vervoer || '').toLowerCase();
     if (/voet|wandel|lopen|walk/.test(v)) return 'walking';
@@ -593,9 +610,16 @@
   }
 
   function routeBox(title, leg, from, to, isReturn) {
-    var mode = modeOf(leg && leg.vervoer);
+    var mode;
+    if (leg && leg.vervoer) mode = modeOf(leg.vervoer);
+    else {
+      // Geen vervoersinfo: korte stukken (< 1,5 km) te voet, anders openbaar vervoer.
+      var d = distM(from, to);
+      mode = d !== null && d > 1500 ? 'transit' : 'walking';
+    }
+    var label = leg && leg.vervoer ? modeIcon(leg.vervoer) + ' ' + cap(leg.vervoer) : (mode === 'walking' ? '🚶 Te voet' : '🚇 Openbaar vervoer');
     var box = el('div', { class: 'route-box' });
-    box.appendChild(el('p', { class: 'route-mode', text: (leg ? modeIcon(leg.vervoer) + ' ' + cap(leg.vervoer || 'openbaar vervoer') : '🧭 Route') + (leg && leg.duur ? ' · ±' + leg.duur + ' min' : '') }));
+    box.appendChild(el('p', { class: 'route-mode', text: label + (leg && leg.duur ? ' · ±' + leg.duur + ' min' : '') }));
     box.appendChild(el('p', { class: 'small muted', text: 'Van ' + placeLabel(from) + ' naar ' + placeLabel(to) }));
     if (leg) {
       var rows = kv([
@@ -647,31 +671,37 @@
     }
 
     // Heen
-    var prevPlace = null;
-    for (var i = state.actIdx - 1; i >= 0; i--) { if (acts[i].locatie) { prevPlace = acts[i].locatie; break; } }
     var hotel = trip.verblijf && (trip.verblijf.adres || trip.verblijf.naam) ? trip.verblijf : hotelPlace();
     if (settings.hotelAddress) hotel = hotelPlace(); // instelling op dit toestel heeft voorrang
+    // Waar waren we vóór deze activiteit? Na een "terug" zijn we in het hotel (of de opgegeven plek).
+    var prevPlace = null;
+    for (var i = state.actIdx - 1; i >= 0; i--) {
+      if (acts[i].terug) { prevPlace = acts[i].terug.naar || hotel; break; }
+      if (acts[i].locatie) { prevPlace = acts[i].locatie; break; }
+    }
     if (a.locatie) {
       var from = (a.heen && a.heen.van) || prevPlace || hotel;
-      c.appendChild(routeBox('Heen', a.heen, from, a.locatie, false));
+      if (!samePlace(from, a.locatie)) c.appendChild(routeBox('Heen', a.heen, from, a.locatie, false));
       var isLast = state.actIdx === acts.length - 1;
       if (a.terug || isLast) {
         var to = (a.terug && a.terug.naar) || hotel;
-        c.appendChild(routeBox(isLast ? 'Terug naar het hotel' : 'Terug', a.terug, a.locatie, to, true));
+        if (!samePlace(a.locatie, to)) c.appendChild(routeBox(samePlace(to, hotel) ? 'Terug naar het hotel' : 'Terug', a.terug, a.locatie, to, true));
       }
     } else if (a.heen) {
       c.appendChild(el('div', { class: 'card detail-section' }, [el('h3', { text: 'Vervoer' }), el('p', { class: 'text-block', text: [a.heen.vervoer, a.heen.lijn, a.heen.uitleg].filter(Boolean).join(' · ') })]));
     }
 
     // Tickets & prijs
-    var tCard = el('div', { class: 'card detail-section' }, [el('h3', { text: '🎟 Tickets en prijs' })]);
-    tCard.appendChild(kv([
-      ['Ticket nodig', a.tickets.nodig === null ? 'Onbekend' : a.tickets.nodig ? 'Ja' : 'Nee'],
+    var tCard = el('div', { class: 'card detail-section' }, [el('h3', { text: a.tickets.nodig === null && !a.prijs.pp ? '🎟 Boeking' : '🎟 Tickets en prijs' })]);
+    var hasTicketInfo = a.tickets.nodig !== null || a.prijs.totaal || a.tickets.uitleg || a.tickets.link || isBooked(day, a) || getUser(day, a).link;
+    var tRows = kv([
+      ['Ticket nodig', a.tickets.nodig === null ? null : a.tickets.nodig ? 'Ja' : 'Nee'],
       ['Prijs p.p.', a.prijs.pp],
       ['Totaal', a.prijs.totaal],
       ['Info', a.prijs.opmerking],
       ['Ticket-info', a.tickets.uitleg]
-    ]));
+    ]);
+    if (tRows) tCard.appendChild(tRows);
     var booked = isBooked(day, a);
     var cb = el('input', { type: 'checkbox', id: 'bookedCb' });
     cb.checked = booked;
@@ -682,13 +712,14 @@
       lbl.lastChild.textContent = cb.checked ? 'Geboekt / gereserveerd ✓' : 'Nog niet geboekt / gereserveerd';
       toast(cb.checked ? 'Aangeduid als geboekt' : 'Aangeduid als niet geboekt');
     });
-    tCard.appendChild(el('div', { class: 'row' }));
-    tCard.appendChild(lbl);
+    var bookBox = hasTicketInfo ? tCard : el('details', { class: 'book-more' }, [el('summary', { text: 'Boeking of reservatie toevoegen' })]);
+    if (!hasTicketInfo) tCard.appendChild(bookBox);
+    bookBox.appendChild(lbl);
 
     var link = bookingLink(day, a);
     var linkRow = el('div', { class: 'link-row' });
     if (link) linkRow.appendChild(extLink(link, '🔗 Open boekingslink', 'btn'));
-    tCard.appendChild(linkRow);
+    bookBox.appendChild(linkRow);
     var inp = el('input', { type: 'url', inputmode: 'url', placeholder: 'https://… (boekingslink of bevestiging)', maxlength: '2000', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
     inp.value = getUser(day, a).link || '';
     var saveLink = el('button', { type: 'button', class: 'btn', text: 'Bewaar link', onclick: function () {
@@ -698,8 +729,8 @@
       toast(v ? 'Link bewaard' : 'Link verwijderd');
       renderDetail();
     } });
-    tCard.appendChild(el('label', null, ['Eigen boekingslink toevoegen', inp]));
-    tCard.appendChild(saveLink);
+    bookBox.appendChild(el('label', null, ['Eigen boekingslink toevoegen', inp]));
+    bookBox.appendChild(saveLink);
     c.appendChild(tCard);
 
     // Praktisch
