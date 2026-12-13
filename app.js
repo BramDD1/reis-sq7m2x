@@ -861,6 +861,16 @@
     renderSearch();
   });
   $('searchInput').addEventListener('input', runSearch);
+  // Zoekbalk bovenaan de reis: typen of aantikken opent het zoekscherm.
+  function openSearchFromTrip() {
+    $('tripSearch').value = '';
+    try { history.pushState({ v: 'search' }, ''); } catch (e) {}
+    $('searchInput').value = '';
+    show('viewSearch');
+    runSearch();
+    $('searchInput').focus(); // meteen, zodat het toetsenbord open blijft op de iPhone
+  }
+  $('tripSearch').addEventListener('focus', openSearchFromTrip);
   $('backBtn').addEventListener('click', function () {
     if (history.state && history.state.v) { history.back(); } else { goBack(); }
   });
@@ -891,9 +901,19 @@
   // ---------- Start ----------
   if (trip) { pickInitialDay(); renderTrip(); } else { renderSetup(); }
 
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () {});
+      var hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        // Bij elke keer openen kijken of er een nieuwe versie is.
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update().catch(function () {}); });
+      }).catch(function () {});
+      var reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadController || reloaded) return;
+        reloaded = true;
+        location.reload(); // nieuwe versie meteen tonen
+      });
     });
   }
 })();

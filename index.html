@@ -17,8 +17,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Reisplanner">
   <meta name="format-detection" content="telephone=no">
-  <link rel="stylesheet" href="style.css">
-  <script src="theme.js"></script>
+  <link rel="stylesheet" href="style.css?v=6">
+  <script src="theme.js?v=6"></script>
 </head>
 <body>
   <header class="topbar">
@@ -58,6 +58,9 @@
 
     <!-- Overzicht van de reis -->
     <section id="viewTrip" class="view" hidden>
+      <div class="trip-search">
+        <input id="tripSearch" type="search" placeholder="🔍  Zoek in je reis…" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Zoeken in je reis">
+      </div>
       <div class="trip-head">
         <p id="tripDates" class="trip-dates"></p>
         <p id="tripStay" class="muted small"></p>
@@ -115,6 +118,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

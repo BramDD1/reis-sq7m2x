@@ -221,3 +221,6 @@ mark { background: color-mix(in srgb, var(--accent) 25%, transparent); color: in
 .seg { display: flex; gap: .4rem; flex-wrap: wrap; }
 .seg button { flex: 1 1 0; }
 .seg button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+.trip-search { margin-bottom: .75rem; }
+.trip-search input { font-size: 17px; padding: .75rem .9rem; border-radius: 12px; background: var(--card); width: 100%; }

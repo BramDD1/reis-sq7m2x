@@ -1,6 +1,6 @@
 /* Service worker: bewaart enkel de app-bestanden zodat de app snel en offline opent.
  * Je reisgegevens staan NIET hier maar in de opslag van je toestel. */
-var CACHE = 'reisplanner-v5';
+var CACHE = 'reisplanner-v6';
 var FILES = [
   './', 'index.html', 'style.css', 'app.js', 'theme.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/icon-maskable-512.png'
@@ -23,14 +23,15 @@ self.addEventListener('fetch', function (e) {
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // externe links nooit onderscheppen
   e.respondWith(
-    fetch(req).then(function (res) {
+    // no-cache: altijd bij de server nagaan of er een nieuwere versie is (anders tot 10 min oude kopie).
+    fetch(new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' })).then(function (res) {
       if (res && res.ok && res.type === 'basic') {
         var copy = res.clone();
-        caches.open(CACHE).then(function (c) { c.put(req, copy); });
+        caches.open(CACHE).then(function (c) { c.put(req.url.split('?')[0], copy); });
       }
       return res;
     }).catch(function () {
-      return caches.match(req, { ignoreSearch: true }).then(function (r) {
+      return caches.match(req.url.split('?')[0], { ignoreSearch: true }).then(function (r) {
         return r || (req.mode === 'navigate' ? caches.match('index.html') : undefined);
       });
     })
