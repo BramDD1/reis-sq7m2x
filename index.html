@@ -36,29 +36,16 @@
       <div class="card intro">
         <h2>Zo werkt het</h2>
         <ol class="steps">
-          <li><strong>Kopieer</strong> de opdracht hieronder.</li>
-          <li>Plak ze in <strong>ChatGPT</strong>, in het gesprek waar je reis al gepland is (of plak je planning eronder). Zet <em>zoeken op het web</em> aan.</li>
-          <li><strong>Kopieer</strong> het antwoord van ChatGPT (de code-blok met de knop <em>Kopiëren</em>).</li>
-          <li><strong>Plak</strong> het onderaan in het vak en tik op <em>Toon mijn reis</em>.</li>
+          <li><strong>Kopieer</strong> je planning (de tekst of code die je kreeg).</li>
+          <li><strong>Plak</strong> ze in het vak hieronder en tik op <em>Toon mijn reis</em>.</li>
+          <li>Kreeg je een bestand? Tik dan op <em>Kies bestand</em>.</li>
         </ol>
         <p class="privacy">🔒 Je reis wordt alleen op dit toestel bewaard. Er wordt niets doorgestuurd.</p>
       </div>
 
       <div class="card">
-        <div class="card-head">
-          <h2>1. Opdracht voor ChatGPT</h2>
-          <button type="button" id="copyPromptBtn" class="btn primary">Kopieer opdracht</button>
-        </div>
-        <p class="muted small">Vertrekpunt in de opdracht: <span id="promptHotel"></span>. <button type="button" class="linkish" id="editHotelBtn">Wijzigen</button></p>
-        <details>
-          <summary>Bekijk de opdracht</summary>
-          <pre id="promptText" class="prompt"></pre>
-        </details>
-      </div>
-
-      <div class="card">
-        <h2>2. Plak je planning</h2>
-        <textarea id="importText" rows="8" placeholder="Plak hier het antwoord van ChatGPT of je planningscode (REIS1:…)" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+        <h2>Plak je planning</h2>
+        <textarea id="importText" rows="8" placeholder="Plak hier je planning…" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
         <div class="row">
           <button type="button" id="pasteBtn" class="btn">Plak uit klembord</button>
           <button type="button" id="importBtn" class="btn primary">Toon mijn reis</button>
@@ -106,7 +93,7 @@
       </div>
       <div class="card">
         <h2>Vertrekpunt (hotel)</h2>
-        <p class="muted small">Routes beginnen en eindigen hier als ChatGPT niets anders opgeeft.</p>
+        <p class="muted small">Routes beginnen en eindigen hier als de planning niets anders opgeeft.</p>
         <label>Naam<input id="hotelName" type="text" maxlength="120" autocomplete="off"></label>
         <label>Adres<input id="hotelAddress" type="text" maxlength="200" autocomplete="off"></label>
         <button type="button" id="saveHotelBtn" class="btn primary">Bewaar</button>
@@ -116,7 +103,6 @@
         <h2>Reis</h2>
         <button type="button" id="newTripBtn" class="btn">Nieuwe of bijgewerkte planning plakken</button>
         <p class="muted small">Wat je hebt aangevinkt als geboekt en je boekingslinks blijven bewaard voor activiteiten die hetzelfde blijven.</p>
-        <button type="button" id="copyPrompt2Btn" class="btn">Kopieer ChatGPT-opdracht</button>
       </div>
       <div class="card danger-zone">
         <h2>Alles wissen</h2>

@@ -146,103 +146,20 @@
     return Promise.resolve(fallback());
   }
 
-  // ---------- Opdracht voor ChatGPT ----------
-  function buildPrompt() {
-    var hotel = settings.hotelName ? settings.hotelName + ', ' + settings.hotelAddress : '<vul hier de naam en het adres van je hotel in>';
-    var hn = settings.hotelName || '<naam hotel>', ha = settings.hotelAddress || '<adres hotel>';
-    return [
-      'Je bent mijn reisassistent. Zet de reisplanning uit dit gesprek (of de planning die ik onderaan plak) om naar een gedetailleerd dagprogramma voor mijn reisplanner-app.',
-      '',
-      'ONS VERBLIJF: ' + hotel,
-      '',
-      'WAT IK VAN JE VRAAG',
-      '1. Zoek op het web de actuele, exacte gegevens op voor ELKE activiteit: het volledige adres met postcode, de coördinaten, de openingsuren op die specifieke datum (let op feestdagen zoals 24, 25, 26 en 31 december en 1 januari), de prijs per persoon in de lokale munt, of er tickets of een reservatie nodig zijn, en de officiële boekingslink.',
-      '2. Bepaal per activiteit hoe we er het best naartoe gaan vanaf de vorige plek. De eerste activiteit van elke dag vertrekt vanaf ons verblijf. Te voet als het minder dan ongeveer 20 minuten wandelen is, anders met het openbaar vervoer. Geef de exacte lijn (bv. "Piccadilly line" of "bus 38"), het station of de halte waar we opstappen en afstappen, de geschatte reistijd en de kostprijs per persoon.',
-      '3. Geef na de laatste activiteit van elke dag de terugweg naar ons verblijf in "terug". Ook als we tussendoor naar het verblijf gaan.',
-      '4. Controleer of het openbaar vervoer op die datum normaal rijdt (bv. aangepaste dienst op feestdagen of oudejaarsavond) en zet dat in "uitleg".',
-      '5. Zet elke dag in chronologische volgorde, ook maaltijden en vrije tijd als die in de planning staan. Geef elke activiteit een start- en einduur.',
-      '6. Verzin niets. Als je iets niet zeker weet of niet kan vinden: zet null en leg het kort uit in "opmerking".',
-      '7. Tijden in 24-uursformaat "HH:MM", datums als "JJJJ-MM-DD". Alle tekst in het Nederlands.',
-      '8. "vervoer" is altijd een van: "te voet", "metro", "bus", "trein", "tram", "boot", "taxi".',
-      '9. Zet "al_geboekt" op true als in ons gesprek staat dat het al geboekt is, anders false.',
-      '10. "status" is VAST (bevestigd/geboekt), PLAN (voorgesteld), OPTIE (flexibel of nog te controleren) of FOTO (korte fotostop).',
-      '11. Zet in "links" handige extra links (officiële site, tickets, video), enkel echte https-links.',
-      '',
-      'ANTWOORD met ALLEEN één JSON-codeblok, zonder uitleg ervoor of erna, in exact deze structuur (vervang de voorbeeldwaarden tussen < > door echte gegevens):',
-      '',
-      '```json',
-      JSON.stringify({
-        reis: {
-          titel: '<naam van de reis, bv. Londen>',
-          startdatum: '<JJJJ-MM-DD>',
-          einddatum: '<JJJJ-MM-DD>',
-          verblijf: { naam: '<naam hotel>', adres: '<volledig adres met postcode>' },
-          algemene_tips: ['<bv. uitleg over betalen met contactloze kaart in het openbaar vervoer>']
-        },
-        dagen: [
-          {
-            datum: '<JJJJ-MM-DD>',
-            titel: '<korte titel van de dag>',
-            activiteiten: [
-              {
-                start: '<HH:MM>',
-                einde: '<HH:MM>',
-                titel: '<naam activiteit>',
-                status: '<VAST | PLAN | OPTIE | FOTO>',
-                soort: '<bezienswaardigheid | museum | eten | shopping | show | wandeling | vrije tijd | vervoer>',
-                beschrijving: '<wat we doen en zien, 1 à 3 zinnen>',
-                locatie: { naam: '<naam van de plek>', adres: '<volledig adres met postcode>', lat: 0.0, lng: 0.0 },
-                heen: {
-                  van: { naam: '<vertrekplek>', adres: '<adres vertrekplek>' },
-                  vervoer: '<te voet | metro | bus | trein | tram | boot | taxi>',
-                  lijn: '<bv. Central line, of null>',
-                  opstappen: '<station of halte, of null>',
-                  afstappen: '<station of halte, of null>',
-                  duur_min: 0,
-                  kost: '<prijs per persoon, of null>',
-                  uitleg: '<korte routebeschrijving>'
-                },
-                terug: null,
-                tickets: {
-                  nodig: true,
-                  al_geboekt: false,
-                  boekingslink: '<https://officiële boekingspagina, of null>',
-                  uitleg: '<bv. tijdslot kiezen, online goedkoper, of null>'
-                },
-                prijs: { per_persoon: '<bv. £20 volwassene>', totaal: '<of null>', opmerking: '<kortingen, gratis, … of null>' },
-                openingsuren: '<openingsuren op die dag>',
-                website: '<https://officiële website, of null>',
-                tips: '<handige tip, of null>',
-                links: [{ label: '<bv. Officiële website>', url: '<https://...>' }],
-                opmerking: null
-              }
-            ]
-          }
-        ]
-      }, null, 2),
-      '```',
-      '',
-      'Voorbeeld van "terug" (enkel nodig na de laatste activiteit van de dag of als we naar het verblijf gaan):',
-      '"terug": { "naar": { "naam": "' + hn + '", "adres": "' + ha + '" }, "vervoer": "metro", "lijn": "...", "opstappen": "...", "afstappen": "...", "duur_min": 20, "kost": "...", "uitleg": "..." }',
-      '',
-      'Is de reis lang? Geef dan toch alles in één JSON-codeblok. Lukt dat niet, schrijf dan eerst dag 1 t/m 3 en vraag of je verder mag.'
-    ].join('\n');
-  }
-
   // ---------- Inlezen en controleren ----------
   function extractJson(text) {
     var t = text.replace(/^﻿/, '').trim();
     var fence = t.match(/```(?:json|JSON)?\s*([\s\S]*?)```/);
     if (fence) t = fence[1].trim();
     var a = t.indexOf('{'), b = t.lastIndexOf('}');
-    if (a === -1 || b <= a) throw new Error('Ik vind geen planning in de geplakte tekst. Kopieer het volledige antwoord van ChatGPT (het codeblok).');
+    if (a === -1 || b <= a) throw new Error('Ik vind geen planning in de geplakte tekst. Kopieer de volledige planning en plak ze opnieuw.');
     t = t.slice(a, b + 1);
     try { return JSON.parse(t); }
     catch (e1) {
       // Soms worden aanhalingstekens "slim" gemaakt; probeer dat te herstellen.
       var fixed = t.replace(/[“”„‟″]/g, '"').replace(/,\s*([}\]])/g, '$1');
       try { return JSON.parse(fixed); }
-      catch (e2) { throw new Error('De tekst is geen geldige planning (JSON). Is ze volledig gekopieerd?\nTip: vraag ChatGPT "Geef het resultaat opnieuw, enkel als één geldig JSON-codeblok".'); }
+      catch (e2) { throw new Error('De tekst is geen geldige planning (JSON). Is ze volledig gekopieerd?'); }
     }
   }
 
@@ -325,7 +242,7 @@
     if (!raw || typeof raw !== 'object') throw new Error('De planning heeft niet de juiste vorm.');
     var r = raw.reis && typeof raw.reis === 'object' ? raw.reis : {};
     var rawDays = Array.isArray(raw.dagen) ? raw.dagen : null;
-    if (!rawDays || !rawDays.length) throw new Error('Ik vind geen dagen in de planning. Vraag ChatGPT om de structuur met "dagen" te gebruiken.');
+    if (!rawDays || !rawDays.length) throw new Error('Ik vind geen dagen in de planning.');
     if (rawDays.length > 60) throw new Error('Deze planning heeft meer dan 60 dagen. Dat lijkt niet te kloppen.');
 
     var days = {};
@@ -513,8 +430,6 @@
   }
 
   function renderSetup() {
-    $('promptText').textContent = buildPrompt();
-    $('promptHotel').textContent = settings.hotelName || 'nog niet ingesteld';
     $('importError').hidden = true;
     $('cancelSetupBtn').hidden = !trip;
     show('viewSetup');
@@ -800,7 +715,7 @@
   function importText(text) {
     var err = $('importError');
     try {
-      if (!text.trim()) throw new Error('Het vak is nog leeg. Plak eerst het antwoord van ChatGPT of je planningscode.');
+      if (!text.trim()) throw new Error('Het vak is nog leeg. Plak eerst je planning.');
       if (text.length > MAX_INPUT) throw new Error('De geplakte tekst is te groot.');
       var data = extractJson(text);
       var t = normalizeTrip(data);
@@ -922,12 +837,6 @@
     if (mq.addEventListener) mq.addEventListener('change', function () { applyTheme(currentTheme); });
   }
 
-  $('copyPromptBtn').addEventListener('click', function () {
-    copyText(buildPrompt()).then(function (ok) { toast(ok ? 'Opdracht gekopieerd ✓ Plak ze in ChatGPT' : 'Kopiëren lukte niet. Open "Bekijk de opdracht" en kopieer zelf.'); });
-  });
-  $('copyPrompt2Btn').addEventListener('click', function () {
-    copyText(buildPrompt()).then(function (ok) { toast(ok ? 'Opdracht gekopieerd ✓' : 'Kopiëren lukte niet'); });
-  });
   $('pasteBtn').addEventListener('click', function () {
     if (!navigator.clipboard || !navigator.clipboard.readText) { toast('Houd je vinger in het vak en kies "Plak"'); $('importText').focus(); return; }
     navigator.clipboard.readText().then(function (t) {
@@ -946,7 +855,6 @@
     r.onerror = function () { toast('Het bestand kon niet gelezen worden'); };
     r.readAsText(f);
   });
-  $('editHotelBtn').addEventListener('click', renderSettings);
   $('menuBtn').addEventListener('click', renderSettings);
   $('searchBtn').addEventListener('click', function () {
     try { history.pushState({ v: 'search' }, ''); } catch (e) {}
@@ -966,8 +874,6 @@
     settings.hotelName = n; settings.hotelAddress = ad;
     save(KEY_SETTINGS, settings);
     $('hotelSaved').hidden = false;
-    $('promptText').textContent = buildPrompt();
-    $('promptHotel').textContent = settings.hotelName;
     $('tripStay').textContent = '🏨 ' + settings.hotelName;
   });
   $('newTripBtn').addEventListener('click', renderSetup);
@@ -983,7 +889,6 @@
   });
 
   // ---------- Start ----------
-  $('promptText').textContent = buildPrompt();
   if (trip) { pickInitialDay(); renderTrip(); } else { renderSetup(); }
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
