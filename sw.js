@@ -1,6 +1,6 @@
 /* Service worker: bewaart enkel de app-bestanden zodat de app snel en offline opent.
  * Je reisgegevens staan NIET hier maar in de opslag van je toestel. */
-var CACHE = 'reisplanner-v1';
+var CACHE = 'reisplanner-v2';
 var FILES = [
   './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/icon-maskable-512.png'

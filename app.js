@@ -740,12 +740,34 @@
   }
 
   // ---------- Acties ----------
+  // Compacte planningscode: "REIS1:" + base64 van deflate-raw gecomprimeerde JSON.
+  function decodeCompact(text) {
+    var b64 = text.trim().slice(6).replace(/[^A-Za-z0-9+/=_-]/g, '').replace(/-/g, '+').replace(/_/g, '/');
+    var bin;
+    try { bin = atob(b64); } catch (e) { return Promise.reject(new Error('De planningscode is niet volledig gekopieerd.')); }
+    if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('Deze browser is te oud voor een planningscode. Werk je iPhone bij.'));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Response(stream).text().catch(function () { throw new Error('De planningscode is niet volledig gekopieerd. Kopieer ze opnieuw in één keer.'); });
+  }
+
   function doImport() {
     var text = $('importText').value;
     var err = $('importError');
     err.hidden = true;
+    if (/^\s*REIS1:/.test(text)) {
+      if (text.length > MAX_INPUT) { err.textContent = 'De geplakte tekst is te groot.'; err.hidden = false; return; }
+      decodeCompact(text).then(function (json) { importText(json); }, function (e) { err.textContent = e.message; err.hidden = false; });
+      return;
+    }
+    importText(text);
+  }
+
+  function importText(text) {
+    var err = $('importError');
     try {
-      if (!text.trim()) throw new Error('Het vak is nog leeg. Plak eerst het antwoord van ChatGPT.');
+      if (!text.trim()) throw new Error('Het vak is nog leeg. Plak eerst het antwoord van ChatGPT of je planningscode.');
       if (text.length > MAX_INPUT) throw new Error('De geplakte tekst is te groot.');
       var data = extractJson(text);
       var t = normalizeTrip(data);
