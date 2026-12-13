@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Reisplanner</title>
+  <meta name="description" content="Je reisplanning per dag, met vervoer, tickets en routes. Alles blijft op je eigen toestel.">
+  <meta name="theme-color" content="#1f4e8c">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Reisplanner">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <button type="button" id="backBtn" class="icon-btn" hidden aria-label="Terug">‹ Terug</button>
+      <h1 id="appTitle">Reisplanner</h1>
+      <button type="button" id="menuBtn" class="icon-btn" aria-label="Instellingen">⚙︎</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Startscherm: nog geen reis -->
+    <section id="viewSetup" class="view" hidden>
+      <div class="card intro">
+        <h2>Zo werkt het</h2>
+        <ol class="steps">
+          <li><strong>Kopieer</strong> de opdracht hieronder.</li>
+          <li>Plak ze in <strong>ChatGPT</strong>, in het gesprek waar je reis al gepland is (of plak je planning eronder). Zet <em>zoeken op het web</em> aan.</li>
+          <li><strong>Kopieer</strong> het antwoord van ChatGPT (de code-blok met de knop <em>Kopiëren</em>).</li>
+          <li><strong>Plak</strong> het onderaan in het vak en tik op <em>Toon mijn reis</em>.</li>
+        </ol>
+        <p class="privacy">🔒 Je reis wordt alleen op dit toestel bewaard. Er wordt niets doorgestuurd.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>1. Opdracht voor ChatGPT</h2>
+          <button type="button" id="copyPromptBtn" class="btn primary">Kopieer opdracht</button>
+        </div>
+        <p class="muted small">Vertrekpunt in de opdracht: <span id="promptHotel"></span>. <button type="button" class="linkish" id="editHotelBtn">Wijzigen</button></p>
+        <details>
+          <summary>Bekijk de opdracht</summary>
+          <pre id="promptText" class="prompt"></pre>
+        </details>
+      </div>
+
+      <div class="card">
+        <h2>2. Plak het antwoord van ChatGPT</h2>
+        <textarea id="importText" rows="8" placeholder="Plak hier het antwoord van ChatGPT…" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+        <div class="row">
+          <button type="button" id="pasteBtn" class="btn">Plak uit klembord</button>
+          <button type="button" id="importBtn" class="btn primary">Toon mijn reis</button>
+        </div>
+        <p class="muted small">Of kreeg je de planning als bestand? <label class="linkish inline-file">Kies bestand<input id="fileInput" type="file" accept=".json,.txt,application/json,text/plain" hidden></label></p>
+        <p id="importError" class="error" role="alert" hidden></p>
+      </div>
+      <p class="center"><button type="button" id="cancelSetupBtn" class="linkish" hidden>Annuleren, terug naar mijn reis</button></p>
+    </section>
+
+    <!-- Overzicht van de reis -->
+    <section id="viewTrip" class="view" hidden>
+      <div class="trip-head">
+        <p id="tripDates" class="trip-dates"></p>
+        <p id="tripStay" class="muted small"></p>
+      </div>
+      <nav id="dayTabs" class="day-tabs" aria-label="Dagen"></nav>
+      <div id="dayContent"></div>
+    </section>
+
+    <!-- Detail van één activiteit -->
+    <section id="viewDetail" class="view" hidden>
+      <div id="detailContent"></div>
+    </section>
+
+    <!-- Instellingen -->
+    <section id="viewSettings" class="view" hidden>
+      <div class="card">
+        <h2>Vertrekpunt (hotel)</h2>
+        <p class="muted small">Routes beginnen en eindigen hier als ChatGPT niets anders opgeeft.</p>
+        <label>Naam<input id="hotelName" type="text" maxlength="120" autocomplete="off"></label>
+        <label>Adres<input id="hotelAddress" type="text" maxlength="200" autocomplete="off"></label>
+        <button type="button" id="saveHotelBtn" class="btn primary">Bewaar</button>
+        <p id="hotelSaved" class="ok small" hidden>Bewaard ✓</p>
+      </div>
+      <div class="card">
+        <h2>Reis</h2>
+        <button type="button" id="newTripBtn" class="btn">Nieuwe of bijgewerkte planning plakken</button>
+        <p class="muted small">Wat je hebt aangevinkt als geboekt en je boekingslinks blijven bewaard voor activiteiten die hetzelfde blijven.</p>
+        <button type="button" id="copyPrompt2Btn" class="btn">Kopieer ChatGPT-opdracht</button>
+      </div>
+      <div class="card danger-zone">
+        <h2>Alles wissen</h2>
+        <p class="muted small">Verwijdert je reis en alle instellingen van dit toestel.</p>
+        <button type="button" id="wipeBtn" class="btn danger">Wis alles</button>
+      </div>
+      <p class="muted small center">🔒 Alles staat alleen op dit toestel. Geen account, geen server, geen tracking.</p>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
